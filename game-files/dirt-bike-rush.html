@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Dirt Bike Rush</title>
+<style>
+:root{color-scheme:dark;--lime:#c7f464;--panel:#172027}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101820;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;touch-action:none}\nbutton{touch-action:none}
+#game{display:block;width:100%;height:100%;background:#91c9d2}
+#hud{position:fixed;inset:0;pointer-events:none;color:#fff}
+.topbar{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.pill{background:#101820d9;border:1px solid #ffffff24;border-radius:14px;padding:8px 12px;font-weight:800;text-shadow:0 2px 3px #0008;font-size:clamp(12px,2vw,16px)}
+#distance{color:var(--lime)}
+#soundBtn{pointer-events:auto;border:0;color:white;background:#101820d9;border-radius:12px;padding:9px 12px;font-weight:800}
+.gear{border:0;border-radius:8px;background:transparent;color:#fff;font-weight:900;padding:6px 10px;min-width:30px}
+.gear.active{background:var(--lime);color:#172027}
+.controls{z-index:5;position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 14px;gap:10px}
+.controlGroup{display:flex;gap:9px;align-items:end}
+.ctrl{pointer-events:auto;width:clamp(58px,12vw,88px);height:clamp(58px,12vw,88px);border-radius:50%;border:2px solid #ffffff9c;background:#172027c9;color:white;font-weight:900;font-size:clamp(11px,2.4vw,15px);box-shadow:0 5px 0 #0005;display:flex;align-items:center;justify-content:center;flex-direction:column;user-select:none;-webkit-user-select:none}
+.ctrl strong{font-size:clamp(19px,4vw,27px);line-height:1.05}
+.ctrl.active{background:#c7f464;color:#172027;transform:translateY(3px);box-shadow:0 2px 0 #0005}
+#leanForward{border-color:#b4e7ff}#leanBack{border-color:#ffd18b}
+#overlay{position:fixed;inset:0;background:#071017b8;display:flex;align-items:center;justify-content:center;padding:20px}
+.dialog{width:min(440px,94vw);background:#172027f2;border:1px solid #ffffff30;border-radius:22px;padding:24px;text-align:center;color:#fff;box-shadow:0 20px 60px #0008}
+.dialog h1{margin:0 0 8px;font-size:clamp(27px,6vw,40px);color:var(--lime)}
+.dialog p{color:#d2dce0;line-height:1.5;margin:8px 0 18px}
+#startBtn{border:0;border-radius:14px;background:var(--lime);color:#172027;font-size:17px;font-weight:900;padding:13px 28px}
+.small{font-size:12px;color:#aebbc1;margin-top:14px}
+@media (orientation:portrait){.controls{padding:0 8px}.controlGroup{gap:6px}.ctrl{width:clamp(55px,17vw,76px);height:clamp(55px,17vw,76px)}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div class="topbar">
+    <div class="pill">DISTANCE <span id="distance">0 m</span> &nbsp; · &nbsp; BEST <span id="best">0 m</span></div>
+    <div style="display:flex;gap:6px;align-items:center;pointer-events:auto">
+      <div id="gears" style="display:flex;gap:4px;background:#101820d9;padding:4px;border-radius:12px;border:1px solid #ffffff24">
+        <button class="gear active" data-gear="1">1</button>
+        <button class="gear" data-gear="2">2</button>
+        <button class="gear" data-gear="3">3</button>
+      </div>
+      <button id="soundBtn">🔊 SOUND</button>
+    </div>
+  </div>
+  <div class="controls">
+    <div class="controlGroup">
+      <button class="ctrl" id="leanBack"><strong>↶</strong>LEAN BACK</button>
+      <button class="ctrl" id="leanForward"><strong>↷</strong>LEAN FWD</button>
+    </div>
+    <div class="controlGroup">
+      <button class="ctrl" id="brake"><strong>■</strong>BRAKE</button>
+      <button class="ctrl" id="accelerate"><strong>▲</strong>GO</button>
+    </div>
+  </div>
+</div>
+<div id="overlay">
+  <div class="dialog">
+    <h1>DIRT BIKE RUSH</h1>
+    <p>Ride over the hills, keep your balance in the air and travel as far as you can.</p>
+    <p>Tap <b>GO</b> to switch acceleration on or off · Hold <b>BRAKE</b> to slow down<br><b>LEAN FWD / BACK</b> to control your bike in the air</p>
+    <button id="startBtn">START RIDE</button>
+    <div class="small">Best played in landscape mode · Sound starts after tapping Start</div>
+  </div>
+</div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const distEl=document.getElementById('distance'),bestEl=document.getElementById('best');
+let W=innerWidth,H=innerHeight,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
+const input={go:false,brake:false,forward:false,back:false};
+const controls={brake:'brake',leanForward:'forward',leanBack:'back'};
+Object.entries(controls).forEach(([id,key])=>{
+ const el=document.getElementById(id);
+ const setDown=e=>{if(e)e.preventDefault();input[key]=true;el.classList.add('active')};
+ const setUp=e=>{if(e)e.preventDefault();input[key]=false;el.classList.remove('active')};
+ el.addEventListener('pointerdown',setDown);
+ window.addEventListener('pointerup',setUp);
+ window.addEventListener('pointercancel',setUp);
+ el.addEventListener('touchstart',setDown,{passive:false});
+ window.addEventListener('touchend',setUp,{passive:false});
+ window.addEventListener('touchcancel',setUp,{passive:false});
+});
+// Accelerator uses tap-to-toggle so it works reliably on mobile touchscreens.
+// Tap GO once to keep accelerating; tap it again to release the throttle.
+const acceleratorButton=document.getElementById('accelerate');
+function toggleAccelerator(e){
+ if(e)e.preventDefault();
+ input.go=!input.go;
+ acceleratorButton.classList.toggle('active',input.go);
+ acceleratorButton.innerHTML=input.go?'<strong>Ⅱ</strong>GO ON':'<strong>▲</strong>GO';
+}
+acceleratorButton.addEventListener('click',toggleAccelerator);
+const keys={ArrowRight:'go',KeyD:'go',ArrowLeft:'brake',KeyS:'brake',ArrowUp:'forward',KeyW:'forward',ArrowDown:'back',KeyA:'back'};
+addEventListener('keydown',e=>{if(keys[e.code]){input[keys[e.code]]=true;e.preventDefault()}});
+addEventListener('keyup',e=>{if(keys[e.code])input[keys[e.code]]=false});
+let audio=null,engineOsc=null,engineGain=null,soundOn=true;
+function initAudio(){
+ if(audio)return;
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ audio=new AC();engineOsc=audio.createOscillator();engineGain=audio.createGain();
+ const filter=audio.createBiquadFilter();filter.type='lowpass';filter.frequency.value=420;
+ engineOsc.type='sawtooth';engineOsc.frequency.value=55;engineGain.gain.value=0;
+ engineOsc.connect(filter);filter.connect(engineGain);engineGain.connect(audio.destination);engineOsc.start();
+}
+function tone(freq,duration,type='sine',volume=.12){
+ if(!soundOn||!audio)return;
+ const o=audio.createOscillator(),g=audio.createGain();o.type=type;o.frequency.setValueAtTime(freq,audio.currentTime);
+ g.gain.setValueAtTime(volume,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration);
+ o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+duration);
+}
+document.getElementById('soundBtn').onclick=()=>{soundOn=!soundOn;document.getElementById('soundBtn').textContent=soundOn?'🔊 SOUND':'🔇 MUTED';if(engineGain&&audio)engineGain.gain.setTargetAtTime(0,audio.currentTime,.05)};
+let running=false,crashed=false,worldX=0,speed=0,angle=0,angVel=0,air=false,airTime=0;
+let gear=1;
+const gearLimits={1:190,2:310,3:430};
+document.querySelectorAll('.gear').forEach(btn=>btn.addEventListener('click',()=>{
+ gear=Number(btn.dataset.gear);
+ document.querySelectorAll('.gear').forEach(b=>b.classList.toggle('active',b===btn));
+}));
+let bike={x:W*.28,y:0,vy:0,wheel:18};
+function readBest(){try{return Number(localStorage.getItem('dirtBikeBest')||0)}catch(e){return 0}}
+function saveBest(value){try{localStorage.setItem('dirtBikeBest',String(value))}catch(e){}}
+let distance=0,best=readBest();bestEl.textContent=best+' m';
+let last=0,particles=[];
+function ground(x){
+ return H*.72 + Math.sin(x*.004)*H*.055 + Math.sin(x*.009+1.4)*H*.022 + Math.sin(x*.0018)*H*.035;
+}
+function reset(){input.go=false;input.brake=false;input.forward=false;input.back=false;acceleratorButton.classList.remove('active');acceleratorButton.innerHTML='<strong>▲</strong>GO';worldX=0;speed=0;angle=0;angVel=0;air=false;airTime=0;distance=0;crashed=false;bike.y=ground(bike.x)-36;bike.vy=0;particles=[];running=true;document.getElementById('overlay').style.display='none';last=performance.now();requestAnimationFrame(loop)}
+document.getElementById('startBtn').addEventListener('click',()=>{
+ // Start gameplay even if the browser blocks audio or local-file storage.
+ try{initAudio();if(audio&&audio.state==='suspended')audio.resume().catch(()=>{});tone(440,.12)}catch(e){}
+ reset();
+});
+function drawBackground(){
+ const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,'#79b9cf');sky.addColorStop(1,'#d8e6c6');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+ // distant hills
+ for(let layer=0;layer<2;layer++){
+  ctx.beginPath();ctx.moveTo(0,H);
+  for(let x=0;x<=W+10;x+=10){let y=H*(.58+layer*.09)+Math.sin((x+worldX*.12)*.003+layer)*H*.045+Math.sin(x*.008)*H*.012;ctx.lineTo(x,y)}
+  ctx.lineTo(W,H);ctx.closePath();ctx.fillStyle=layer?'#8ba98a':'#789b91';ctx.fill();
+ }
+}
+function rampAt(worldPos){
+ // Ramps are spaced along the course; each is about 115 world units long.
+ const spacing=1250, local=((worldPos%spacing)+spacing)%spacing;
+ return local>520 && local<635 ? {start:520,end:635,local} : null;
+}
+function drawTerrain(){
+ ctx.beginPath();ctx.moveTo(0,H);
+ for(let sx=0;sx<=W+8;sx+=5)ctx.lineTo(sx,ground(worldX+sx));
+ ctx.lineTo(W,H);ctx.closePath();let g=ctx.createLinearGradient(0,H*.6,0,H);g.addColorStop(0,'#9b6739');g.addColorStop(1,'#54351f');ctx.fillStyle=g;ctx.fill();
+ ctx.beginPath();for(let sx=0;sx<=W+8;sx+=5){let y=ground(worldX+sx);if(sx===0)ctx.moveTo(sx,y);else ctx.lineTo(sx,y)}
+ ctx.strokeStyle='#d6a45c';ctx.lineWidth=5;ctx.stroke();
+ // grass flecks
+ for(let i=0;i<50;i++){let sx=((i*97-worldX*.7)% (W+30)+W+30)%(W+30),gy=ground(worldX+sx);ctx.strokeStyle='#567b3b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(sx,gy);ctx.lineTo(sx+3,gy-5-(i%4));ctx.stroke()}
+ // Visible dirt jump ramps positioned in the world.
+ const spacing=1250;
+ for(let k=Math.floor((worldX-700)/spacing);k<=Math.floor((worldX+W+700)/spacing);k++){
+  const wx=k*spacing+520, sx=wx-worldX;
+  if(sx < -150 || sx > W+150) continue;
+  const base=ground(wx);
+  ctx.beginPath();ctx.moveTo(sx,base);ctx.lineTo(sx+112,base-44);ctx.lineTo(sx+112,base);ctx.closePath();
+  ctx.fillStyle='#81502e';ctx.fill();ctx.strokeStyle='#e5b56e';ctx.lineWidth=4;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(sx+8,base-3);ctx.lineTo(sx+105,base-42);ctx.strokeStyle='#c98b4c';ctx.lineWidth=3;ctx.stroke();
+ }
+}
+function drawBike(){
+ const x=bike.x,y=bike.y;
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+ // shadow / wheels
+ const r=18;
+ for(const wx of [-29,29]){ctx.beginPath();ctx.arc(wx,14,r,0,Math.PI*2);ctx.fillStyle='#20252a';ctx.fill();ctx.lineWidth=5;ctx.strokeStyle='#e0e3dc';ctx.stroke();ctx.beginPath();ctx.arc(wx,14,4,0,Math.PI*2);ctx.fillStyle='#737e82';ctx.fill()}
+ // frame
+ ctx.lineCap='round';ctx.lineJoin='round';ctx.lineWidth=7;ctx.strokeStyle='#d74b28';ctx.beginPath();ctx.moveTo(-29,14);ctx.lineTo(-9,-8);ctx.lineTo(18,10);ctx.lineTo(29,14);ctx.moveTo(-9,-8);ctx.lineTo(8,13);ctx.stroke();
+ ctx.lineWidth=4;ctx.strokeStyle='#d7dfe0';ctx.beginPath();ctx.moveTo(18,10);ctx.lineTo(29,-12);ctx.lineTo(38,-16);ctx.moveTo(29,-12);ctx.lineTo(24,14);ctx.stroke();
+ ctx.fillStyle='#252b30';ctx.fillRect(-12,-15,27,7);
+ // rider body
+ ctx.strokeStyle='#202d39';ctx.lineWidth=10;ctx.beginPath();ctx.moveTo(-4,-14);ctx.lineTo(5,-34);ctx.lineTo(21,-24);ctx.stroke();
+ ctx.strokeStyle='#e5a15d';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(4,-32);ctx.lineTo(18,-17);ctx.lineTo(30,-15);ctx.stroke();
+ ctx.fillStyle='#f0b33e';ctx.beginPath();ctx.arc(0,-42,10,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle='#263746';ctx.beginPath();ctx.arc(2,-45,11,Math.PI,Math.PI*2);ctx.fill();ctx.fillRect(7,-44,9,4);
+ ctx.restore();
+}
+function draw(){
+ drawBackground();drawTerrain();drawBike();
+ // speed meter
+ ctx.fillStyle='#10202a9c';ctx.fillRect(W/2-66,15,132,8);ctx.fillStyle='#c7f464';ctx.fillRect(W/2-66,15,132*Math.min(speed/maxSpeed,1),8);
+ ctx.fillStyle='#fff';ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillText('GEAR '+gear+'  ·  '+Math.round(speed*.18)+' km/h',W/2,38);
+ for(const p of particles){ctx.globalAlpha=p.life;ctx.fillStyle='#d7b17a';ctx.fillRect(p.x,p.y,3,3);ctx.globalAlpha=1}
+}
+function crash(){
+ if(crashed)return;crashed=true;running=false;input.go=input.brake=input.forward=input.back=false;tone(95,.35,'sawtooth',.2);
+ if(Math.floor(distance)>best){best=Math.floor(distance);saveBest(best);bestEl.textContent=best+' m'}
+ document.querySelector('.dialog h1').textContent='WIPEOUT!';
+ document.querySelector('.dialog p').innerHTML=`You rode <b>${Math.floor(distance)} metres</b>. Keep practising your balance!`;
+ document.getElementById('startBtn').textContent='RIDE AGAIN';document.getElementById('overlay').style.display='flex';
+}
+function loop(now){
+ if(!running)return;let dt=Math.min((now-last)/1000,.033);last=now;
+ const throttle=input.go?1:0,braking=input.brake?1:0;
+ const maxSpeed=gearLimits[gear];
+ speed+=throttle*(gear===1?210:gear===2?290:360)*dt;speed-=braking*420*dt;speed-=speed*(.17)*dt;speed=Math.max(0,Math.min(speed,maxSpeed));
+ worldX+=speed*dt;distance=worldX/10;distEl.textContent=Math.floor(distance)+' m';
+ if(engineOsc&&audio&&soundOn){engineOsc.frequency.setTargetAtTime(48+speed*.42,audio.currentTime,.04);engineGain.gain.setTargetAtTime(.018+throttle*.035+(speed/430)*.018,audio.currentTime,.06)}
+ const gx=ground(worldX+bike.x),slope=Math.atan2(ground(worldX+bike.x+8)-ground(worldX+bike.x-8),16);
+ const target=bike.y+36;
+ const groundY=gx-36;
+ if(!air && bike.y>=groundY-1){bike.y=groundY;bike.vy=0;angle+=(slope-angle)*Math.min(1,dt*8);if(speed>80&&Math.random()<.5)particles.push({x:bike.x-24,y:gx-4,life:.6})}
+ else {air=true;airTime+=dt;bike.vy+=900*dt;bike.y+=bike.vy*dt;
+  let lean=(input.back?1:0)-(input.forward?1:0);angVel+=lean*5.5*dt;angVel*=Math.pow(.22,dt);angle+=angVel*dt;
+  if(bike.y>=groundY){bike.y=groundY;bike.vy=0;air=false;
+   let landingDiff=Math.abs(((angle-slope+Math.PI*3)%(Math.PI*2))-Math.PI);
+   if(landingDiff>1.05&&speed>90)crash();else{angle=slope;if(airTime>.25)tone(120,.07,'triangle',.07);airTime=0}
+  }
+ }
+ // A ramp launches the bike when its wheels reach the take-off edge.
+ const coursePos=worldX+bike.x;
+ const rampLocal=((coursePos%1250)+1250)%1250;
+ if(!air && speed>85 && rampLocal>=620-speed*dt*0.7 && rampLocal<=620){
+   air=true;airTime=0;bike.vy=-Math.max(300,Math.min(500,220+speed*.55));
+   tone(620,.16,'triangle',.16);tone(880,.22,'sine',.08);
+   for(let n=0;n<10;n++)particles.push({x:bike.x-18-Math.random()*22,y:ground(coursePos)-5,life:.5});
+ }
+ if(!air&&speed>90){let next=ground(worldX+bike.x+speed*dt*.9)-ground(worldX+bike.x);if(next< -22&&Math.random()<.3){air=true;bike.vy=-210;airTime=0}}
+ if(particles.length>50)particles.shift();particles.forEach(p=>{p.x-=speed*dt;p.life-=dt});
+ if(bike.y>H+100)crash();
+ draw();requestAnimationFrame(loop);
+}
+draw();
+})();
+</script>
+</body>
+</html>
