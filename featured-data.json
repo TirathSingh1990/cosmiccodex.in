@@ -1,0 +1,8 @@
+{
+  "featuredGameIds": [
+    "bubble-shooter",
+    "dirt-bike-rush",
+    "tilt-maze"
+  ],
+  "slideDurationMs": 5000
+}

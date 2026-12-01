@@ -1,0 +1,38 @@
+[
+  {
+    "id": "bubble-shooter",
+    "title": "Bubble Shooter",
+    "category": "arcade",
+    "description": "Aim carefully, match colourful bubbles and clear the board in this classic arcade challenge.",
+    "gameUrl": "games/bubble-shooter.html",
+    "thumbnail": "assets/bubble-shooter-screenshot.png",
+    "featuredImage": "assets/bubble-shooter-screenshot.png",
+    "featured": true,
+    "badge": "Popular",
+    "published": true
+  },
+  {
+    "id": "dirt-bike-rush",
+    "title": "Dirt Bike Rush",
+    "category": "racing",
+    "description": "Ride across challenging terrain, control your speed and balance, and time your jumps.",
+    "gameUrl": "games/dirt-bike-rush.html",
+    "thumbnail": "assets/dirt-bike-rush-screenshot.png",
+    "featuredImage": "assets/dirt-bike-rush-screenshot.png",
+    "featured": true,
+    "badge": "Action",
+    "published": true
+  },
+  {
+    "id": "tilt-maze",
+    "title": "Tilt Maze",
+    "category": "puzzle",
+    "description": "Guide the ball through a maze by tilting your device and reaching the glowing goal.",
+    "gameUrl": "games/tilt-maze.html",
+    "thumbnail": "assets/tilt-maze-screenshot.png",
+    "featuredImage": "assets/tilt-maze-screenshot.png",
+    "featured": true,
+    "badge": "Skill",
+    "published": true
+  }
+]
