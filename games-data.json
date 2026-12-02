@@ -34,5 +34,16 @@
     "featured": true,
     "badge": "Skill",
     "published": true
+  },
+  {
+    "id": "bubble-shooter3",
+    "title": "bubble shooter3",
+    "category": "arcade",
+    "description": "stunning game",
+    "gameUrl": "games/bubble-shooter3.html",
+    "thumbnail": "assets/bubble-shooter3-thumb.webp",
+    "featuredImage": "assets/bubble-shooter3-thumb.webp",
+    "badge": "Play free",
+    "published": true
   }
 ]
