@@ -2,7 +2,8 @@
   "featuredGameIds": [
     "bubble-shooter",
     "dirt-bike-rush",
-    "tilt-maze"
+    "tilt-maze",
+    "block-slider"
   ],
   "slideDurationMs": 5000
 }
