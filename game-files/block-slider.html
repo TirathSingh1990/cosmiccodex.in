@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Block Slider Puzzle | CosmicCodex</title>
+<meta name="description" content="Play Block Slider Puzzle on CosmicCodex. Slide numbered tiles into order, beat your best score and choose from multiple board sizes and difficulty levels.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#080b18">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#070914;--panel:#11172a;--panel2:#151b31;--line:#303956;--cyan:#35d8ff;--purple:#a855f7;--mint:#64e2bd;--muted:#aeb8d1}
+html{min-height:100%;background:var(--bg)}
+body{margin:0;min-height:100vh;padding:18px 14px 28px;background:radial-gradient(ellipse at 50% 0%,#242052 0%,transparent 42%),var(--bg);color:#f4f6ff;font-family:Inter,Arial,sans-serif;display:flex;justify-content:center;overflow-x:hidden}
+main{width:min(100%,500px)}
+h1{text-align:center;margin:5px 0 8px;font-size:clamp(25px,6vw,32px);line-height:1.15;letter-spacing:-.025em;background:linear-gradient(90deg,#f4f7ff,#78dfff 55%,#c18aff);color:transparent;background-clip:text}
+.hint{text-align:center;color:#b6c0d9;font-size:14px;line-height:1.5}
+.banner{background:linear-gradient(115deg,#20294a,#271b45);border:1px solid #6552a7;border-radius:13px;padding:12px;margin:14px 0;display:flex;justify-content:space-between;align-items:center;gap:10px;box-shadow:0 8px 25px #0003}
+.banner strong{color:#ffe4a0;font-size:18px}
+.stats{display:flex;gap:8px;margin-bottom:12px}
+.stat{flex:1;min-width:0;background:#111a30;border:1px solid #293654;border-radius:10px;text-align:center;padding:9px}
+.stat span{display:block;color:#aebbd5;font-size:11px;letter-spacing:.07em}.stat b{font-size:21px}
+.settings{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:12px 0}
+.setting{background:#111a30;border:1px solid #293654;border-radius:10px;padding:8px}
+.setting label{display:block;color:#aebbd5;font-size:11px;margin:0 0 6px}
+select{width:100%;padding:9px 8px;border:1px solid #465477;border-radius:8px;background:#0c1427;color:#fff;font-size:14px}
+.sound-toggle{align-self:stretch;border:1px solid #5c4da1;border-radius:10px;background:#25234a;color:#fff;font-weight:bold;padding:8px 10px;cursor:pointer}
+#board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:8px;width:100%;aspect-ratio:1;background:#090f20;border:2px solid #5963a0;border-radius:14px;padding:8px;touch-action:manipulation;box-shadow:0 12px 35px #0005,inset 0 0 25px #3e39a322}
+.tile{display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;padding:0;background:linear-gradient(145deg,#f1f5ff,#b9d0f5);color:#14243b;border:2px solid #a9c4eb;border-radius:10px;font-size:clamp(22px,8vw,42px);font-weight:900;box-shadow:0 4px 0 #788fb7;cursor:pointer;-webkit-appearance:none;appearance:none;user-select:none;transition:transform .12s ease,background .12s ease}
+.tile:active{transform:translateY(2px);box-shadow:0 2px 0 #788fb7}
+.tile.empty{background:#202a49;color:transparent;border:2px dashed #6576aa;box-shadow:inset 0 0 0 2px #121a31;cursor:default}
+.actions{display:flex;gap:10px;margin-top:14px}
+.actions button{border:0;border-radius:10px;padding:13px 12px;font-size:14px;font-weight:bold;cursor:pointer}
+.new{background:linear-gradient(105deg,#35d8ff,#8b65ff);color:#08101f;flex:1}.restart{background:#242d49;border:1px solid #465477!important;color:white}
+input{width:100%;margin-top:14px;padding:12px;border:1px solid #465477;border-radius:9px;background:#0c1427;color:white;font-size:16px}
+input::placeholder{color:#8290ad}
+#message{text-align:center;color:#72e6ff;min-height:24px;margin-top:12px;font-weight:bold;line-height:1.4}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #62dfff;outline-offset:3px}
+@media(max-width:380px){body{padding:12px 8px 22px}.settings{grid-template-columns:1fr 1fr}.sound-toggle{grid-column:1/-1;padding:10px}.stats{gap:5px}.stat{padding:8px 4px}.stat b{font-size:18px}#board{gap:6px;padding:6px}.tile{border-radius:8px}}
+</style>
+</head>
+<body>
+<main>
+<h1>🧩 Block Slider Puzzle</h1>
+<p class="hint">Tap a numbered block next to the empty square to slide it into place.</p>
+<div class="banner"><div>🏆 HIGH SCORE<br><strong id="champion">No champion yet</strong></div><strong id="record">— moves</strong></div>
+<div class="stats">
+ <div class="stat"><span>MOVES</span><b id="moves">0</b></div>
+ <div class="stat"><span>TIME</span><b id="time">00:00</b></div>
+ <div class="stat"><span>BEST</span><b id="best">—</b></div>
+</div>
+<div class="settings">
+ <div class="setting"><label for="sizeSelect">PUZZLE SIZE</label>
+  <select id="sizeSelect"><option value="3">3 × 3</option><option value="4" selected>4 × 4</option><option value="5">5 × 5</option><option value="6">6 × 6</option></select>
+ </div>
+ <div class="setting"><label for="difficultySelect">DIFFICULTY</label>
+  <select id="difficultySelect"><option value="easy">Easy</option><option value="medium" selected>Medium</option><option value="hard">Hard</option></select>
+ </div>
+ <button class="sound-toggle" id="soundToggle" type="button" aria-pressed="true">🔊 SOUND ON</button>
+</div>
+<div class="setting" style="margin:-4px 0 12px">
+ <label for="volumeControl">SOUND VOLUME <strong id="volumeLabel" style="float:right;color:#fff">160%</strong></label>
+ <input id="volumeControl" type="range" min="0" max="250" value="160" step="10" style="width:100%;margin:4px 0 0;accent-color:#64e2bd">
+</div>
+<div id="board" aria-label="Sliding puzzle board"></div>
+<div class="actions">
+ <button class="new" id="newGame" type="button">🔀 NEW GAME</button>
+ <button class="restart" id="restart" type="button">↶ RESTART</button>
+</div>
+<input id="player" maxlength="18" placeholder="Enter your name for the high score">
+<div id="message" aria-live="polite">Choose your settings and start playing!</div>
+<p class="hint">Arrange the numbers in order, with the empty square at the bottom-right. You can also use your keyboard arrow keys.</p>
+</main>
+<script>
+(function(){
+'use strict';
+var board=document.getElementById('board');
+var sizeSelect=document.getElementById('sizeSelect');
+var difficultySelect=document.getElementById('difficultySelect');
+var soundToggle=document.getElementById('soundToggle');
+var volumeControl=document.getElementById('volumeControl');
+var volumeLabel=document.getElementById('volumeLabel');
+var size=4,goal=[],a=[],initial=[],moves=0,secs=0,started=false,won=false,timer=null,soundOn=true,audioCtx=null,masterGain=null,compressor=null;
+var pointerStart=null,suppressNextClick=false;
+var recordKey='blockSliderRecordV5',bestKey='blockSliderBestV5';
+var shuffleSteps={easy:35,medium:100,hard:260};
+function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')}
+function read(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}}
+function safeGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function safeSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+function initAudio(){
+ if(!soundOn)return null;
+ try{
+  var AC=window.AudioContext||window.webkitAudioContext;
+  if(!AC)return null;
+  if(!audioCtx){
+   audioCtx=new AC();
+   // Compression keeps louder effects punchy without harsh digital clipping.
+   compressor=audioCtx.createDynamicsCompressor();
+   compressor.threshold.setValueAtTime(-16,audioCtx.currentTime);
+   compressor.knee.setValueAtTime(18,audioCtx.currentTime);
+   compressor.ratio.setValueAtTime(8,audioCtx.currentTime);
+   compressor.attack.setValueAtTime(0.003,audioCtx.currentTime);
+   compressor.release.setValueAtTime(0.22,audioCtx.currentTime);
+   masterGain=audioCtx.createGain();
+   masterGain.gain.value=1.8;
+   masterGain.connect(compressor);
+   compressor.connect(audioCtx.destination);
+  }
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  return audioCtx;
+ }catch(e){return null}
+}
+function tone(freq,duration,type,volume,delay){
+ var ctx=initAudio();if(!ctx)return;
+ var osc=ctx.createOscillator(),gain=ctx.createGain(),now=ctx.currentTime+(delay||0);
+ var userVolume=Number(volumeControl.value)/100;
+ osc.type=type||'sine';osc.frequency.setValueAtTime(freq,now);
+ gain.gain.setValueAtTime(0.0001,now);
+ gain.gain.exponentialRampToValueAtTime(Math.max(0.0001,(volume||0.07)*userVolume),now+0.012);
+ gain.gain.exponentialRampToValueAtTime(0.0001,now+duration);
+ osc.connect(gain);gain.connect(masterGain);osc.start(now);osc.stop(now+duration+0.02);
+}
+function playSound(kind){
+ if(!soundOn)return;
+ if(kind==='slide'){tone(430,.075,'sine',.045);return}
+ if(kind==='click'){tone(620,.055,'triangle',.035);return}
+ if(kind==='new'){tone(420,.10,'triangle',.04);tone(620,.12,'triangle',.04,.10);return}
+ if(kind==='win'){tone(523,.18,'sine',.07);tone(659,.18,'sine',.07,.16);tone(784,.28,'sine',.08,.32);tone(1047,.42,'sine',.08,.54)}
+}
+function buildGoal(){goal=[];for(var i=1;i<size*size;i++)goal.push(i);goal.push(0)}
+function updateRecord(){
+ var r=read(recordKey);
+ document.getElementById('champion').textContent=r?r.name:'No champion yet';
+ document.getElementById('record').textContent=r?r.moves+' moves':'— moves';
+ var b=safeGet(bestKey+'-'+size);
+ document.getElementById('best').textContent=b||'—';
+}
+function draw(animate){
+ var oldPositions={};
+ if(animate){
+  Array.prototype.forEach.call(board.children,function(el){if(el.dataset.value)oldPositions[el.dataset.value]=el.getBoundingClientRect()});
+ }
+ board.innerHTML='';
+ board.style.gridTemplateColumns='repeat('+size+',minmax(0,1fr))';
+ board.style.gridTemplateRows='repeat('+size+',minmax(0,1fr))';
+ var frag=document.createDocumentFragment();
+ for(var i=0;i<a.length;i++){
+  var v=a[i],b=document.createElement('button');
+  b.type='button';b.className='tile'+(v===0?' empty':'');
+  b.textContent=v===0?'':String(v);
+  b.setAttribute('aria-label',v===0?'Empty square':'Move tile '+v);
+  b.dataset.index=String(i);b.dataset.value=String(v);
+  if(size>=5)b.style.fontSize='clamp(16px, '+(size===5?'5.5':'4.8')+'vw, 30px)';
+  frag.appendChild(b);
+ }
+ board.appendChild(frag);
+ if(animate){
+  Array.prototype.forEach.call(board.children,function(el){
+   var old=oldPositions[el.dataset.value];if(!old||el.dataset.value==='0')return;
+   var now=el.getBoundingClientRect(),dx=old.left-now.left,dy=old.top-now.top;
+   if(dx||dy){el.style.transition='none';el.style.transform='translate('+dx+'px,'+dy+'px)';
+    requestAnimationFrame(function(){el.style.transition='transform .14s ease';el.style.transform='translate(0,0)'});
+   }
+  });
+ }
+ document.getElementById('moves').textContent=moves;
+ document.getElementById('time').textContent=fmt(secs);
+}
+function near(i,j){return Math.abs(Math.floor(i/size)-Math.floor(j/size))+Math.abs(i%size-j%size)===1}
+function startClock(){if(started)return;started=true;timer=setInterval(function(){secs++;document.getElementById('time').textContent=fmt(secs)},1000)}
+function slide(i){
+ if(won)return;
+ var z=a.indexOf(0);if(!near(i,z))return;
+ startClock();var temp=a[i];a[i]=0;a[z]=temp;moves++;playSound('slide');draw(true);
+ if(a.every(function(v,j){return v===goal[j]}))finish();
+}
+function finish(){
+ won=true;clearInterval(timer);timer=null;
+ var name=document.getElementById('player').value.trim()||'Player',old=read(recordKey);
+ document.getElementById('message').textContent='Puzzle solved in '+moves+' moves and '+fmt(secs)+'!';
+ if(!old||moves<old.moves||(moves===old.moves&&secs<old.secs)){
+  safeSet(recordKey,JSON.stringify({name:name,moves:moves,secs:secs,size:size}));
+  document.getElementById('message').textContent+=' New overall high score! 🏆';
+ }
+ var key=bestKey+'-'+size,best=Number(safeGet(key));
+ if(!best||moves<best)safeSet(key,String(moves));
+ updateRecord();draw(false);playSound('win');
+}
+function stopClock(){if(timer)clearInterval(timer);timer=null;started=false}
+function shuffle(){
+ stopClock();a=goal.slice();var previous=-1,steps=shuffleSteps[difficultySelect.value]||100;
+ for(var n=0;n<steps;n++){
+  var z=a.indexOf(0),opts=[];
+  for(var i=0;i<a.length;i++)if(near(i,z)&&i!==previous)opts.push(i);
+  var pick=opts[Math.floor(Math.random()*opts.length)],t=a[z];a[z]=a[pick];a[pick]=t;previous=z;
+ }
+ if(a.every(function(v,j){return v===goal[j]})){var z=a.length-1,t=a[z];a[z]=a[z-1];a[z-1]=t}
+ initial=a.slice();moves=0;secs=0;won=false;
+ document.getElementById('message').textContent=size+' × '+size+' '+difficultySelect.value+' puzzle — good luck!';
+ draw(false);playSound('new');updateRecord();
+}
+function restart(){
+ stopClock();a=initial.slice();moves=0;secs=0;won=false;
+ document.getElementById('message').textContent='Puzzle restarted.';draw(false);playSound('click');
+}
+// Swipe a tile toward the empty square to slide it one space.
+board.addEventListener('pointerdown',function(e){
+ var b=e.target.closest('button.tile');
+ if(!b||b.classList.contains('empty'))return;
+ pointerStart={x:e.clientX,y:e.clientY,value:Number(b.dataset.value),index:Number(b.dataset.index),pointerId:e.pointerId};
+});
+board.addEventListener('pointerup',function(e){
+ if(!pointerStart)return;
+ var start=pointerStart;pointerStart=null;
+ var dx=e.clientX-start.x,dy=e.clientY-start.y;
+ if(Math.max(Math.abs(dx),Math.abs(dy))<18)return;
+ var index=a.indexOf(start.value),z=a.indexOf(0);
+ if(index<0||!near(index,z))return;
+ var directionIndex=-1;
+ if(Math.abs(dx)>Math.abs(dy)){
+  if(dx>0&&z===index+1&&Math.floor(z/size)===Math.floor(index/size))directionIndex=index;
+  if(dx<0&&z===index-1&&Math.floor(z/size)===Math.floor(index/size))directionIndex=index;
+ }else{
+  if(dy>0&&z===index+size)directionIndex=index;
+  if(dy<0&&z===index-size)directionIndex=index;
+ }
+ if(directionIndex>=0){
+  suppressNextClick=true;
+  slide(directionIndex);
+  setTimeout(function(){suppressNextClick=false},350);
+ }
+});
+board.addEventListener('pointercancel',function(){pointerStart=null});
+board.addEventListener('click',function(e){
+ if(suppressNextClick){e.preventDefault();return}
+ var b=e.target.closest('button.tile');
+ if(b&&b.dataset.index!==undefined)slide(Number(b.dataset.index));
+});
+volumeControl.addEventListener('input',function(){
+ volumeLabel.textContent=volumeControl.value+'%';
+});
+document.getElementById('newGame').addEventListener('click',function(){playSound('click');shuffle()});
+document.getElementById('restart').addEventListener('click',restart);
+sizeSelect.addEventListener('change',function(){size=Number(sizeSelect.value);buildGoal();shuffle()});
+difficultySelect.addEventListener('change',function(){playSound('click');shuffle()});
+soundToggle.addEventListener('click',function(){soundOn=!soundOn;soundToggle.textContent=soundOn?'🔊 SOUND ON':'🔇 SOUND OFF';soundToggle.setAttribute('aria-pressed',String(soundOn));if(soundOn)playSound('click')});
+document.addEventListener('keydown',function(e){
+ var target=e.target;
+ if(target && (target.matches('input,textarea,select') || target.isContentEditable))return;
+ var z=a.indexOf(0),i=-1;
+ if(e.key==='ArrowUp'&&z<a.length-size)i=z+size;
+ if(e.key==='ArrowDown'&&z>=size)i=z-size;
+ if(e.key==='ArrowLeft'&&z%size<size-1)i=z+1;
+ if(e.key==='ArrowRight'&&z%size>0)i=z-1;
+ if(i>=0){e.preventDefault();slide(i)}
+});
+buildGoal();shuffle();
+})();
+</script>
+</body>
+</html>
