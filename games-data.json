@@ -45,5 +45,16 @@
     "featuredImage": "assets/bubble-shooter3-thumb.webp",
     "badge": "Play free",
     "published": true
+  },
+  {
+    "id": "block-slider",
+    "title": "Block Slider",
+    "category": "puzzle",
+    "description": "slide blocks to solve puzzle",
+    "gameUrl": "games/block-slider.html",
+    "thumbnail": "assets/block-slider-thumb.webp",
+    "featuredImage": "assets/block-slider-thumb.webp",
+    "badge": "Play free",
+    "published": true
   }
 ]
