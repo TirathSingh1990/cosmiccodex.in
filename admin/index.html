@@ -1,8 +1,346 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex, nofollow"><title>CosmicCodex Admin</title><link rel="stylesheet" href="../assets/site.css"><style>
-.admin{max-width:900px;margin:35px auto;padding:24px;background:#11172a;border:1px solid #303956;border-radius:18px}.admin label{display:block;margin:12px 0 5px;color:#b8c2dc}.admin input,.admin textarea,.admin select{width:100%;padding:11px;border:1px solid #37415f;border-radius:9px;background:#080d1b;color:white}.admin textarea{min-height:85px}.admin button{border:0;border-radius:10px;padding:11px 15px;background:#5c58d9;color:#fff;font-weight:700;cursor:pointer;margin:8px 8px 8px 0}.admin .danger{background:#883f5b}.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.items{margin:20px 0}.item{padding:13px;border:1px solid #303956;border-radius:10px;margin:8px 0;display:flex;justify-content:space-between;gap:10px}.note{color:#aab4ce;font-size:13px;line-height:1.5}@media(max-width:600px){.row2{grid-template-columns:1fr}}
-</style></head><body><main class="admin"><div class="eyebrow">Private content tool · local export</div><h1>CosmicCodex Admin</h1><p class="note">This first version edits your game catalogue in this browser and exports the files for upload. It does not publish automatically and contains no GitHub token. Keep this page off public navigation and protect/remove it before public launch.</p>
-<h2>Game details</h2><label>Game title</label><input id="title" placeholder="e.g. Space Runner"><div class="row2"><div><label>Category</label><select id="category"><option value="arcade">Arcade</option><option value="racing">Racing</option><option value="puzzle">Puzzle</option><option value="strategy">Strategy</option><option value="casual">Casual</option></select></div><div><label>Badge (optional)</label><input id="badge" placeholder="New / Popular"></div></div><label>Description</label><textarea id="description" placeholder="Describe the game clearly"></textarea><label>Game HTML file</label><input id="gamefile" type="file" accept=".html,text/html"><div class="row2"><div><label>Thumbnail image</label><input id="thumb" type="file" accept="image/*"></div><div><label>Featured slideshow image</label><input id="feature" type="file" accept="image/*"></div></div><label><input type="checkbox" id="isfeatured" checked style="width:auto"> Include in homepage slideshow</label><p><button id="add">Add game to catalogue</button><button id="export">Export website data + uploaded assets</button></p><h2>Current games</h2><div id="items" class="items"></div><p class="note">To publish changes, upload the exported files to the matching folders in your website repository/hosting. Automatic publishing can be added after the hosting account and secure publishing service are configured.</p><p><a href="../index.html">← Open website</a></p></main><script>
-let games=[],featured=[];const $=id=>document.getElementById(id);const readFile=f=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});function render(){$("items").innerHTML=games.map((g,i)=>`<div class="item"><span><b>${g.title}</b> · ${g.category}${featured.includes(g.id)?" · Featured":""}</span><button class="danger" data-del="${i}">Remove</button></div>`).join("")||"<p class='note'>No games added in this session.</p>";document.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const g=games.splice(+b.dataset.del,1)[0];featured=featured.filter(x=>x!==g.id);render()})}
-$("add").onclick=async()=>{const title=$("title").value.trim(),file=$("gamefile").files[0],thumb=$("thumb").files[0],feature=$("feature").files[0];if(!title||!file||!thumb){alert("Enter a title and select the HTML game file and thumbnail.");return}const id=title.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");const gamePath=`games/${id}.html`;const gameHtml=await file.text();const thumbName=`assets/${id}-thumb.${(thumb.name.split(".").pop()||"png").toLowerCase()}`;const featName=feature?`assets/${id}-featured.${(feature.name.split(".").pop()||"png").toLowerCase()}`:thumbName;const thumbData=await readFile(thumb),featureData=feature?await readFile(feature):thumbData;games.push({id,title,category:$("category").value,description:$("description").value.trim(),gameUrl:gamePath,thumbnail:thumbName,featuredImage:featName,badge:$("badge").value.trim()||"Play free",published:true,_gameHtml:gameHtml,_thumbData:thumbData,_featureData:featureData});if($("isfeatured").checked)featured.push(id);render();["title","description","badge","gamefile","thumb","feature"].forEach(x=>$(x).value="");alert("Added to this browser session. Export to download the files.");};
-$("export").onclick=async()=>{if(!games.length){alert("No new games to export in this session.");return}const payload={games:games.map(({_gameHtml,_thumbData,_featureData,...g})=>g),featuredGameIds:featured};const files=[{name:"games-data.json",data:JSON.stringify([...payload.games],null,2)},{name:"featured-data.json",data:JSON.stringify({featuredGameIds:featured,slideDurationMs:5000},null,2)}];games.forEach(g=>{files.push({name:g.gameUrl,data:g._gameHtml});files.push({name:g.thumbnail,data:g._thumbData.split(",")[1],base64:true});if(g.featuredImage!==g.thumbnail)files.push({name:g.featuredImage,data:g._featureData.split(",")[1],base64:true})});const blob=new Blob([JSON.stringify(files)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="cosmiccodex-upload-manifest.json";a.click();URL.revokeObjectURL(a.href);alert("Manifest downloaded. This is a data export, not an automatic website deployment. See README for publishing steps.");};render();
-</script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>CosmicCodex Admin</title>
+  <link rel="stylesheet" href="../assets/site.css">
+  <style>
+    .admin{max-width:1040px;margin:30px auto;padding:22px;background:#11172a;border:1px solid #303956;border-radius:18px}
+    .admin h1{margin:6px 0 8px}.admin h2{margin:25px 0 10px;font-size:21px}
+    .admin label{display:block;margin:12px 0 5px;color:#b8c2dc;font-size:14px}
+    .admin input:not([type=checkbox]),.admin textarea,.admin select{width:100%;padding:11px;border:1px solid #37415f;border-radius:9px;background:#080d1b;color:white}
+    .admin textarea{min-height:90px;resize:vertical}.admin input[type=checkbox]{width:auto;accent-color:#8074ff}
+    .admin button{border:0;border-radius:10px;padding:11px 15px;background:#5c58d9;color:#fff;font-weight:750;cursor:pointer;margin:8px 8px 8px 0}
+    .admin button:disabled{opacity:.5;cursor:not-allowed}.admin .secondary{background:#252d49;border:1px solid #3a4568}.admin .danger{background:#883f5b}
+    .row2{display:grid;grid-template-columns:1fr 1fr;gap:14px}.row3{display:grid;grid-template-columns:1.3fr 1fr .8fr;gap:14px}
+    .panel{background:#0b1020;border:1px solid #2a3452;border-radius:13px;padding:16px;margin:14px 0}
+    .note{color:#aab4ce;font-size:13px;line-height:1.55}.status{padding:12px 14px;border-radius:10px;background:#1a2239;color:#c4cbe0;margin:12px 0;font-size:13px;white-space:pre-wrap}
+    .status.ok{border:1px solid #287c65;color:#a8f0d6}.status.err{border:1px solid #a34b66;color:#ffd0dc}.status.warn{border:1px solid #8d7138;color:#ffe6ab}
+    .items{margin:12px 0}.item{padding:12px;border:1px solid #303956;border-radius:10px;margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:14px}
+    .item small{display:block;color:#9da9c5}.item-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap}.item-actions button{padding:6px 10px;margin:2px}
+    .checkline{display:flex;align-items:center;gap:9px;margin:12px 0;color:#c8cfe2}.checkline label{display:inline;margin:0}
+    .progress{height:8px;border-radius:20px;background:#242d49;overflow:hidden;margin:12px 0}.progress>div{height:100%;width:0;background:linear-gradient(90deg,#32cfff,#ac56f2);transition:width .2s}
+    .tokenline{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:end}.tokenline button{margin-bottom:0}
+    code{background:#080d1b;padding:2px 5px;border-radius:4px;color:#8fe7ff}
+    @media(max-width:700px){.row2,.row3,.tokenline{grid-template-columns:1fr}.admin{margin:14px 10px;padding:15px}.item{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+<main class="admin">
+  <div class="eyebrow">Repository publishing console</div>
+  <h1>CosmicCodex Admin</h1>
+  <p class="note">Publish game HTML and images directly to the CosmicCodex GitHub repository. The fine-grained token is held in this page's memory only; it is not written to local storage, cookies, website files or the repository. Closing or refreshing this page clears it.</p>
+
+  <section class="panel">
+    <h2 style="margin-top:0">1. Connect GitHub</h2>
+    <p class="note">Repository: <b>TirathSingh1990/cosmiccodex.in</b> · Publishing branch: <code>main</code></p>
+    <label for="githubToken">Fine-grained Personal Access Token</label>
+    <div class="tokenline">
+      <input id="githubToken" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your GitHub token here">
+      <button id="connectBtn">Test connection</button>
+      <button class="secondary" id="clearTokenBtn" type="button">Clear</button>
+    </div>
+    <p class="note">Create a token with access to only this repository and <b>Contents: Read and write</b>. Metadata read-only is sufficient. Do not grant Administration, Actions or Workflows permissions.</p>
+    <div id="connectionStatus" class="status">Not connected. Paste your token and select “Test connection”.</div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin-top:0">2. Add or update a game</h2>
+    <label for="title">Game title</label>
+    <input id="title" placeholder="e.g. Space Runner" maxlength="70">
+    <div class="row3">
+      <div><label for="category">Category</label>
+        <select id="category">
+          <option value="arcade">Arcade</option><option value="racing">Racing</option>
+          <option value="puzzle">Puzzle</option><option value="strategy">Strategy</option>
+        </select>
+      </div>
+      <div><label for="badge">Badge (optional)</label><input id="badge" placeholder="New / Popular" maxlength="24"></div>
+      <div><label for="slug">URL slug</label><input id="slug" placeholder="space-runner" maxlength="70"></div>
+    </div>
+    <label for="description">Description</label>
+    <textarea id="description" placeholder="Describe the game clearly"></textarea>
+    <label for="gamefile">Game HTML file</label>
+    <input id="gamefile" type="file" accept=".html,text/html">
+    <div class="row2">
+      <div><label for="thumb">Game thumbnail image (required)</label><input id="thumb" type="file" accept="image/*"></div>
+      <div><label for="feature">Featured slideshow image (optional)</label><input id="feature" type="file" accept="image/*"></div>
+    </div>
+    <div class="checkline"><input type="checkbox" id="isfeatured" checked><label for="isfeatured">Include this game in the homepage slideshow</label></div>
+    <p class="note">The game will be stored in <code>game-files/</code>; a standard game page will be created in <code>games/</code>. Images are resized and compressed to WebP before upload where the browser supports it.</p>
+    <button id="publishBtn" disabled>Publish Game</button>
+    <div class="progress"><div id="progressFill"></div></div>
+    <div id="publishStatus" class="status">Connect GitHub before publishing.</div>
+  </section>
+
+  <section class="panel">
+    <h2 style="margin-top:0">3. Homepage featured games</h2>
+    <p class="note">Select which published games appear in the homepage slideshow. Use the arrows to change their order, then save the selection.</p>
+    <div id="items" class="items"><p class="note">Connect to GitHub to load the current catalogue.</p></div>
+    <button id="saveFeaturedBtn" class="secondary" disabled>Save featured selection</button>
+    <div id="featuredStatus" class="status">Not loaded.</div>
+  </section>
+
+  <p class="note">Security reminder: this is a static admin page on a public website. Anyone can view its source, but the token is not embedded in it. Only enter your token on your own trusted device, use a narrowly scoped fine-grained token, set an expiry, and revoke it in GitHub when no longer needed. Browser memory is safer than hard-coding the token, but a server-side publishing service is stronger protection.</p>
+  <p><a href="../index.html">← Open website</a></p>
+</main>
+
+<script>
+(() => {
+  "use strict";
+  const OWNER = "TirathSingh1990";
+  const REPO = "cosmiccodex.in";
+  const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
+  const API_VERSION = "2022-11-28";
+  let token = "";
+  let branch = "main";
+  let repoConnected = false;
+  let catalogue = [];
+  let featuredIds = [];
+  let isPublishing = false;
+
+  const $ = id => document.getElementById(id);
+  const headers = () => ({
+    "Accept": "application/vnd.github+json",
+    "Authorization": `Bearer ${token}`,
+    "X-GitHub-Api-Version": API_VERSION
+  });
+  function setStatus(id, text, type="") {
+    const el = $(id); el.textContent = text; el.className = `status ${type}`.trim();
+  }
+  function setProgress(percent) { $("progressFill").style.width = `${Math.max(0,Math.min(100,percent))}%`; }
+  function slugify(value) {
+    return value.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g,"")
+      .replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,70);
+  }
+  function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  }
+  async function api(path, options={}) {
+    const response = await fetch(`${API}${path}`, { ...options, headers: { ...headers(), ...(options.headers||{}) } });
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      let msg = body.message || `GitHub API returned HTTP ${response.status}`;
+      if (response.status === 401) msg = "Token is invalid, expired or not accepted by GitHub. Check it and try again.";
+      if (response.status === 403) msg = "GitHub denied the request. Check that the token has Contents: Read and write for this exact repository and that any approval is complete.";
+      if (response.status === 404) msg = "Repository or file not found. Confirm repository access and the main branch.";
+      if (response.status === 409 || response.status === 422) msg += " The file may have changed concurrently; reconnect and retry.";
+      throw new Error(msg);
+    }
+    return body;
+  }
+  async function getFile(path) {
+    try {
+      const result = await api(`/contents/${path.split("/").map(encodeURIComponent).join("/")}?ref=${encodeURIComponent(branch)}`);
+      if (result.type !== "file") throw new Error(`${path} is not a file.`);
+      const binary = atob((result.content || "").replace(/\s/g,""));
+      const bytes = Uint8Array.from(binary, c => c.charCodeAt(0));
+      return { sha: result.sha, text: new TextDecoder().decode(bytes) };
+    } catch (err) {
+      if (String(err.message).includes("HTTP 404") || String(err.message).includes("not found")) return null;
+      throw err;
+    }
+  }
+  function encodeBase64(bytes) {
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i=0; i<bytes.length; i+=chunk) {
+      binary += String.fromCharCode(...bytes.subarray(i, Math.min(i+chunk, bytes.length)));
+    }
+    return btoa(binary);
+  }
+  async function putFile(path, bytesOrText, message, isText=false) {
+    const previous = await getFile(path);
+    const bytes = isText ? new TextEncoder().encode(bytesOrText) : bytesOrText;
+    const body = { message, content: encodeBase64(bytes), branch };
+    if (previous?.sha) body.sha = previous.sha;
+    await api(`/contents/${path.split("/").map(encodeURIComponent).join("/")}`, {
+      method: "PUT", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body)
+    });
+  }
+  function ensureNoindex(html) {
+    if (/<meta\s+name=["']robots["']/i.test(html)) return html;
+    const tag = '<meta name="robots" content="noindex, nofollow">';
+    if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => `${match}\n${tag}`);
+    if (/<html\b[^>]*>/i.test(html)) return html.replace(/<html\b[^>]*>/i, match => `${match}\n<head>${tag}</head>`);
+    return `<!doctype html><html lang="en"><head><meta charset="utf-8">${tag}</head><body>${html}</body></html>`;
+  }
+  async function optimizeImage(file, stem) {
+    if (!file) return null;
+    if (!file.type.startsWith("image/")) throw new Error(`${file.name} is not a valid image.`);
+    if (file.size > 15*1024*1024) throw new Error(`${file.name} is larger than 15 MB. Please choose a smaller image.`);
+    try {
+      const bitmap = await createImageBitmap(file);
+      const scale = Math.min(1, 1600/bitmap.width, 1400/bitmap.height);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height = Math.max(1,Math.round(bitmap.height*scale));
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      bitmap.close?.();
+      const blob = await new Promise(resolve => canvas.toBlob(resolve,"image/webp",0.86));
+      if (blob && blob.type === "image/webp") {
+        if (blob.size > 5*1024*1024) throw new Error("Compressed image is still larger than 5 MB.");
+        return { path:`assets/${stem}.webp`, bytes:new Uint8Array(await blob.arrayBuffer()) };
+      }
+    } catch (e) {
+      if (String(e.message).includes("larger than")) throw e;
+    }
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (bytes.length > 5*1024*1024) throw new Error(`${file.name} could not be compressed and is larger than 5 MB.`);
+    const ext = (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g,"") || "png";
+    return { path:`assets/${stem}.${ext}`, bytes };
+  }
+  function gameWrapper(game) {
+    const title = escapeHtml(game.title);
+    const src = `../game-files/${game.id}.html`;
+    return `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${title} | CosmicCodex</title><meta name="description" content="${escapeHtml(game.description)}">
+<meta name="robots" content="noindex, nofollow"><link rel="icon" href="../assets/favicon.png">
+<link rel="stylesheet" href="../assets/site.css"><script defer src="../assets/site.js"><\/script></head>
+<body><header><div class="wrap nav"><a class="brand" href="../index.html"><img src="../assets/cosmiccodex-logo.png" alt="CosmicCodex"></a>
+<nav class="navlinks" id="navLinks"><a href="../index.html">Home</a><a href="../games.html">All Games</a><a href="../categories.html">Categories</a><a href="../about.html">About</a><a href="../contact.html">Contact</a></nav>
+<a class="nav-cta" href="../games.html">Explore Games ↗</a><button class="menu" id="menuBtn" aria-label="Toggle navigation">☰</button></div></header>
+<main class="wrap game-shell"><div class="game-top"><div><div class="eyebrow">Now playing</div><h1 style="margin:4px 0">${title}</h1></div><a href="../games.html">← Back to all games</a></div>
+<div class="ad-slot" data-ad-slot="${game.id}-top">ADVERTISEMENT</div>
+<iframe class="game-frame" src="${src}" title="${title}" allow="fullscreen; accelerometer; gyroscope; autoplay" loading="eager"></iframe>
+<div class="ad-slot" data-ad-slot="${game.id}-bottom">ADVERTISEMENT</div>
+<p style="color:#9fa8c3;font-size:13px">Having trouble? Try refreshing the page or rotating your device if the game uses motion controls.</p></main>
+<footer><div class="wrap foot"><span>© <span id="year"></span> CosmicCodex. All rights reserved.</span><div class="footlinks"><a href="../about.html">About</a><a href="../privacy-policy.html">Privacy Policy</a><a href="../terms.html">Terms</a><a href="../contact.html">Contact</a></div></div></footer>
+</body></html>`;
+  }
+  async function connect() {
+    token = $("githubToken").value.trim();
+    $("githubToken").value = "";
+    if (!token) { setStatus("connectionStatus","Paste your fine-grained token first.","warn"); return; }
+    setStatus("connectionStatus","Checking token and repository access…");
+    $("connectBtn").disabled = true;
+    try {
+      const repo = await api("");
+      branch = repo.default_branch || "main";
+      if (repo.full_name?.toLowerCase() !== `${OWNER}/${REPO}`.toLowerCase()) throw new Error("The token connected to an unexpected repository.");
+      const [gamesFile, featureFile] = await Promise.all([getFile("games-data.json"),getFile("featured-data.json")]);
+      if (!gamesFile || !featureFile) throw new Error("Could not read games-data.json or featured-data.json from the main branch.");
+      catalogue = JSON.parse(gamesFile.text);
+      const featureData = JSON.parse(featureFile.text);
+      if (!Array.isArray(catalogue)) throw new Error("games-data.json does not contain a game array.");
+      featuredIds = Array.isArray(featureData.featuredGameIds) ? featureData.featuredGameIds.filter(id => catalogue.some(g=>g.id===id)) : [];
+      repoConnected = true;
+      $("publishBtn").disabled = false;
+      $("saveFeaturedBtn").disabled = false;
+      const push = repo.permissions?.push;
+      setStatus("connectionStatus",`Connected to ${repo.full_name} on branch "${branch}". Loaded ${catalogue.length} catalogue entries.${push === false ? "\nWarning: GitHub does not report write access for this token." : ""}`,"ok");
+      renderCatalogue();
+      setStatus("featuredStatus","Catalogue loaded. Change the featured selections and save them when ready.","ok");
+    } catch (err) {
+      token = ""; repoConnected = false;
+      $("publishBtn").disabled = true; $("saveFeaturedBtn").disabled = true;
+      setStatus("connectionStatus",err.message,"err");
+    } finally { $("connectBtn").disabled = false; }
+  }
+  function renderCatalogue() {
+    const list = $("items");
+    if (!catalogue.length) { list.innerHTML = '<p class="note">No games are in the catalogue yet.</p>'; return; }
+    list.innerHTML = catalogue.map(g => `<div class="item"><div><b>${escapeHtml(g.title)}</b><small>${escapeHtml(g.category)} · ${escapeHtml(g.id)}</small></div>
+      <div class="item-actions"><label class="checkline"><input type="checkbox" data-feature="${escapeHtml(g.id)}" ${featuredIds.includes(g.id)?"checked":""}> Featured</label>
+      <button class="secondary" data-up="${escapeHtml(g.id)}" title="Move featured game earlier">↑</button><button class="secondary" data-down="${escapeHtml(g.id)}" title="Move featured game later">↓</button></div></div>`).join("");
+    list.querySelectorAll("[data-feature]").forEach(el=>el.addEventListener("change",()=>{
+      const id=el.dataset.feature;
+      if(el.checked && !featuredIds.includes(id)) featuredIds.push(id);
+      if(!el.checked) featuredIds=featuredIds.filter(x=>x!==id);
+    }));
+    list.querySelectorAll("[data-up]").forEach(el=>el.addEventListener("click",()=>{
+      const id=el.dataset.up, i=featuredIds.indexOf(id); if(i>0){[featuredIds[i-1],featuredIds[i]]=[featuredIds[i],featuredIds[i-1]];renderCatalogue();}
+    }));
+    list.querySelectorAll("[data-down]").forEach(el=>el.addEventListener("click",()=>{
+      const id=el.dataset.down, i=featuredIds.indexOf(id); if(i>=0&&i<featuredIds.length-1){[featuredIds[i+1],featuredIds[i]]=[featuredIds[i],featuredIds[i+1]];renderCatalogue();}
+    }));
+  }
+  async function publishGame() {
+    if (!repoConnected || !token) { setStatus("publishStatus","Connect GitHub first.","err"); return; }
+    if (isPublishing) return;
+    const title=$("title").value.trim(), file=$("gamefile").files[0], thumbFile=$("thumb").files[0], featureFile=$("feature").files[0];
+    let id=slugify($("slug").value.trim() || title);
+    if (!title || !id || !file || !thumbFile) { setStatus("publishStatus","Enter a title and choose a game HTML file and thumbnail image.","warn"); return; }
+    if (file.size > 15*1024*1024) { setStatus("publishStatus","The game HTML file is larger than 15 MB. Please reduce its size before uploading.","err"); return; }
+    const old = catalogue.find(g=>g.id===id);
+    if (old && !confirm(`A game with the URL slug "${id}" already exists. Replace its HTML, images and catalogue details?`)) return;
+    isPublishing = true; $("publishBtn").disabled=true; setProgress(4);
+    try {
+      setStatus("publishStatus","Preparing game files…");
+      const game = {
+        id, title, category:$("category").value, description:$("description").value.trim(),
+        gameUrl:`games/${id}.html`, thumbnail:"", featuredImage:"", badge:$("badge").value.trim()||"Play free", published:true
+      };
+      const rawHtml = ensureNoindex(await file.text());
+      const thumb = await optimizeImage(thumbFile,`${id}-thumb`);
+      const feature = featureFile ? await optimizeImage(featureFile,`${id}-featured`) : thumb;
+      game.thumbnail = thumb.path;
+      game.featuredImage = feature.path;
+      const steps = [
+        [`game-files/${id}.html`,new TextEncoder().encode(rawHtml),"Upload game source"],
+        [thumb.path,thumb.bytes,"Upload game thumbnail"]
+      ];
+      if (feature.path !== thumb.path) steps.push([feature.path,feature.bytes,"Upload featured image"]);
+      steps.push([`games/${id}.html`,new TextEncoder().encode(gameWrapper(game)),"Create game page"]);
+      for (let i=0;i<steps.length;i++) {
+        const [path,bytes,label]=steps[i];
+        setStatus("publishStatus",`${label}: ${path}`);
+        await putFile(path,bytes,`CosmicCodex: ${label.toLowerCase()} for ${title}`);
+        setProgress(10+Math.round((i+1)/steps.length*55));
+      }
+      const existingIndex = catalogue.findIndex(g=>g.id===id);
+      if (existingIndex>=0) catalogue[existingIndex]=game; else catalogue.push(game);
+      const wantFeatured=$("isfeatured").checked;
+      if (wantFeatured && !featuredIds.includes(id)) featuredIds.push(id);
+      if (!wantFeatured) featuredIds=featuredIds.filter(x=>x!==id);
+      const cleanCatalog=catalogue.map(({_gameHtml,_thumbData,_featureData,...g})=>g);
+      setStatus("publishStatus","Updating games-data.json…");
+      await putFile("games-data.json",JSON.stringify(cleanCatalog,null,2),"CosmicCodex: update games catalogue",true);
+      setProgress(78);
+      setStatus("publishStatus","Updating featured-data.json…");
+      const oldFeatured=await getFile("featured-data.json");
+      let duration=5000;
+      if(oldFeatured){try{duration=JSON.parse(oldFeatured.text).slideDurationMs||5000}catch{}}
+      await putFile("featured-data.json",JSON.stringify({featuredGameIds,slideDurationMs:duration},null,2),"CosmicCodex: update featured games",true);
+      setProgress(100);
+      setStatus("publishStatus",`Published "${title}" successfully to GitHub branch "${branch}". GitHub Pages will update after its deployment finishes.\nGame page: https://cosmiccodex.in/${game.gameUrl}`,"ok");
+      renderCatalogue(); setStatus("featuredStatus","Featured selection was updated with the new game.","ok");
+      ["title","slug","description","badge","gamefile","thumb","feature"].forEach(x=>$(x).value="");
+      $("isfeatured").checked=true;
+    } catch(err) {
+      setStatus("publishStatus",`Publishing stopped: ${err.message}\nSome earlier files may already have been committed. Check the repository before retrying.`,"err");
+    } finally { isPublishing=false; $("publishBtn").disabled=!repoConnected; }
+  }
+  async function saveFeatured() {
+    if(!repoConnected||!token) return;
+    $("saveFeaturedBtn").disabled=true;
+    try {
+      const current=await getFile("featured-data.json");
+      let duration=5000; if(current){try{duration=JSON.parse(current.text).slideDurationMs||5000}catch{}}
+      await putFile("featured-data.json",JSON.stringify({featuredGameIds,slideDurationMs:duration},null,2),"CosmicCodex: save featured games",true);
+      setStatus("featuredStatus",`Featured slideshow saved (${featuredIds.length} selected).`,"ok");
+    } catch(err){setStatus("featuredStatus",err.message,"err");}
+    finally{$("saveFeaturedBtn").disabled=!repoConnected;}
+  }
+  function clearConnection() {
+    token=""; repoConnected=false; catalogue=[]; featuredIds=[];
+    $("githubToken").value=""; $("publishBtn").disabled=true; $("saveFeaturedBtn").disabled=true;
+    setStatus("connectionStatus","Token cleared. Not connected.");
+    setStatus("featuredStatus","Not loaded."); setStatus("publishStatus","Connect GitHub before publishing.");
+    $("items").innerHTML='<p class="note">Connect to GitHub to load the current catalogue.</p>';
+  }
+  $("connectBtn").addEventListener("click",connect);
+  $("clearTokenBtn").addEventListener("click",clearConnection);
+  $("publishBtn").addEventListener("click",publishGame);
+  $("saveFeaturedBtn").addEventListener("click",saveFeatured);
+  $("title").addEventListener("input",()=>{if(!$("slug").dataset.edited)$("slug").value=slugify($("title").value);});
+  $("slug").addEventListener("input",()=>{$("slug").dataset.edited="1";});
+})();
+</script>
+</body>
+</html>
