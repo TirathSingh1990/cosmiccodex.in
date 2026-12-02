@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta name="robots" content="noindex, nofollow">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bubble Shooter</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700&display=swap">
+<style>
+:root{--bg:#e9f0fb;--ink:#14213d;--muted:#5b6b8c;--pill:#ffffff;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a111f;--ink:#e8eefc;--muted:#93a3c4;--pill:#16233d}}
+:root[data-theme="dark"]{--bg:#0a111f;--ink:#e8eefc;--muted:#93a3c4;--pill:#16233d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:"Baloo 2",system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:0 8px}
+.w{width:min(94vw,400px,calc((100vh - 110px)*.645))}
+.hud{display:flex;justify-content:space-between;align-items:center;gap:4px;font-weight:700;font-size:14px;white-space:nowrap}
+.hud span{background:var(--pill);padding:2px 7px;border-radius:99px;line-height:1.5}
+.hud small{color:var(--muted);font-weight:500;margin-right:4px}\n.hud button{border:0;border-radius:99px;background:var(--pill);color:var(--ink);font:700 14px "Baloo 2",system-ui;padding:2px 10px;cursor:pointer}
+.stage{position:relative;aspect-ratio:400/620}
+canvas{width:100%;height:100%;display:block;border-radius:18px;touch-action:none;cursor:crosshair}
+.ov{position:absolute;inset:0;border-radius:18px;background:rgba(8,13,26,.82);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:24px}
+.ov[hidden]{display:none}
+.ov h1{margin:0;font-size:38px;line-height:1.1}
+.ov p{margin:0;max-width:30ch;color:#c4d0ea;line-height:1.4}
+.ov button{margin-top:6px;font:700 20px "Baloo 2",system-ui,sans-serif;border:0;border-radius:99px;padding:6px 34px;background:#ffc145;color:#14213d;cursor:pointer}
+.ov button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<div class="w hud"><span><small>Level</small><b id="lv">1/8</b></span><span><small>Score</small><b id="sc">0</b></span><span id="mi"></span><span><small>Best</small><b id="bs">0</b></span><button id="snd" type="button" aria-label="Toggle sound">🔊</button></div>
+<div class="w stage">
+<canvas id="cv" aria-label="Bubble shooter board"></canvas>
+<div class="ov" id="ov">
+<h1 id="ot">Bubble Shooter</h1>
+<p id="od">Aim with your finger or mouse, then release or click to shoot. Match 3 or more bubbles of one colour to pop them.</p>
+<button id="go">Play</button>
+</div>
+</div>
+<script>
+(()=>{
+const W=400,H=620,R=20,COLS=10,RH=R*Math.sqrt(3),LOSE=13,ROWS=LOSE+2,SX=W/2,SY=578,SPEED=15,MISS=5;
+const COLORS=['#ff6b6b','#ffc145','#3ddc97','#4cc9f0','#a56cf2'];
+const cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+const dpr=Math.min(window.devicePixelRatio||1,2);
+cv.width=W*dpr;cv.height=H*dpr;ctx.scale(dpr,dpr);
+const $=id=>document.getElementById(id);
+let grid,shift,score,best=0,misses,state='menu',cur,nxt,shot=null,fx=[],aim=-Math.PI/2;
+let level=1,activeColors=3,levelRows=4,missLimit=6,audioCtx=null,muted=false;
+try{best=+localStorage.getItem('bubble-best')||0}catch(e){}
+const off=r=>((r+shift)&1)?R:0, maxc=r=>off(r)?COLS-1:COLS;
+const cx=(r,c)=>R+2*R*c+off(r), cy=r=>R+r*RH;
+const valid=(r,c)=>r>=0&&r<ROWS&&c>=0&&c<maxc(r);
+function nb(r,c){const o=off(r)?1:0;
+ return [[r,c-1],[r,c+1],[r-1,c-1+o],[r-1,c+o],[r+1,c-1+o],[r+1,c+o]].filter(([a,b])=>valid(a,b))}
+function tone(freq,duration=0.09,type='sine',volume=0.045,slide=0){
+ if(muted)return;
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  if(audioCtx.state==='suspended')audioCtx.resume();
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;
+  o.type=type;o.frequency.setValueAtTime(freq,t);
+  if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(35,freq+slide),t+duration);
+  g.gain.setValueAtTime(volume,t);g.gain.exponentialRampToValueAtTime(0.001,t+duration);
+  o.connect(g);g.connect(audioCtx.destination);o.start(t);o.stop(t+duration);
+ }catch(e){}
+}
+function sound(name){
+ if(name==='shoot')tone(260,.07,'triangle',.035,180);
+ if(name==='pop'){tone(620,.10,'sine',.055,450);setTimeout(()=>tone(880,.08,'sine',.035,220),45)}
+ if(name==='drop')tone(190,.18,'triangle',.045,-100);
+ if(name==='level')[523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,.18,'sine',.05),i*100));
+ if(name==='over'){tone(330,.25,'sawtooth',.035,-180);setTimeout(()=>tone(190,.35,'sawtooth',.03,-90),180)}
+}
+function fillRow(r){const row=Array(COLS).fill(-1);
+ for(let c=0;c<maxc(r);c++)row[c]=(c&&Math.random()<.4)?row[c-1]:Math.random()*activeColors|0;
+ return row}
+function pick(){const s=new Set();grid.forEach(row=>row.forEach(v=>{if(v>=0)s.add(v)}));
+ const p=s.size?[...s]:Array.from({length:activeColors},(_,i)=>i);return p[Math.random()*p.length|0]}
+function hud(){$('sc').textContent=score;$('bs').textContent=best;$('lv').textContent=level+'/8';
+ $('mi').innerHTML='<small>New row in</small>'+(missLimit-misses)}
+function setupLevel(){
+ shift=0;grid=[];
+ for(let r=0;r<ROWS;r++)grid.push(r<levelRows?fillRow(r):Array(COLS).fill(-1));
+ misses=0;fx=[];shot=null;cur=pick();nxt=pick();state='play';$('ov').hidden=true;hud();
+}
+function start(){level=1;score=0;activeColors=3;levelRows=4;missLimit=6;setupLevel()}
+function nextLevel(){
+ score+=500;level++;
+ if(level>8){
+  state='win';if(score>best){best=score;try{localStorage.setItem('bubble-best',best)}catch(e){}}
+  sound('level');hud();$('ot').textContent='You win!';
+  $('od').textContent='Amazing! You completed all 8 levels. Final score: '+score+'.';
+  $('go').textContent='Play again';$('ov').hidden=false;return;
+ }
+ activeColors=Math.min(5,3+Math.floor((level-1)/2));
+ levelRows=Math.min(10,4+level);
+ missLimit=Math.max(3,6-Math.floor((level-1)/2));
+ sound('level');setupLevel();
+}
+function push(){shift++;grid.pop();grid.unshift(fillRow(0))}
+function fire(){if(state!=='play'||shot)return;
+ shot={x:SX,y:SY,vx:Math.cos(aim)*SPEED,vy:Math.sin(aim)*SPEED,c:cur};sound('shoot');cur=nxt;nxt=pick()}
+function near(x,y){const d=(2*R*.88)**2;
+ for(let r=0;r<ROWS;r++)for(let c=0;c<maxc(r);c++)if(grid[r][c]>=0){
+  const dx=cx(r,c)-x,dy=cy(r)-y;if(dx*dx+dy*dy<d)return true}
+ return false}
+function step(){for(let i=0;i<3;i++){
+ shot.x+=shot.vx/3;shot.y+=shot.vy/3;
+ if(shot.x<R){shot.x=R;shot.vx=-shot.vx}
+ if(shot.x>W-R){shot.x=W-R;shot.vx=-shot.vx}
+ if(shot.y<=R||near(shot.x,shot.y)){land();return}}}
+function spawn(x,y,c,g,sp){for(let i=0;i<1;i++)fx.push({x,y,c,vx:(Math.random()-.5)*sp,vy:(Math.random()-.7)*sp,g,life:28})}
+function land(){let best2=1e9,br=-1,bc=-1;
+ for(let r=0;r<ROWS;r++)for(let c=0;c<maxc(r);c++){
+  if(grid[r][c]>=0)continue;
+  if(r>0&&!nb(r,c).some(([a,b])=>grid[a][b]>=0))continue;
+  const dx=cx(r,c)-shot.x,dy=cy(r)-shot.y,d=dx*dx+dy*dy;
+  if(d<best2){best2=d;br=r;bc=c}}
+ const col=shot.c;shot=null;
+ if(br<0){over();return}
+ grid[br][bc]=col;
+ const seen=new Set([br*20+bc]),q=[[br,bc]],grp=[];
+ while(q.length){const [r,c]=q.pop();grp.push([r,c]);
+  for(const [a,b] of nb(r,c))if(grid[a][b]===col&&!seen.has(a*20+b)){seen.add(a*20+b);q.push([a,b])}}
+ if(grp.length>=3){
+  grp.forEach(([r,c])=>{spawn(cx(r,c),cy(r),col,.25,5);grid[r][c]=-1});
+  sound('pop');score+=grp.length*10;
+  const keep=new Set(),s=[];
+  for(let c=0;c<COLS;c++)if(grid[0][c]>=0){keep.add(c);s.push([0,c])}
+  while(s.length){const [r,c]=s.pop();
+   for(const [a,b] of nb(r,c))if(grid[a][b]>=0&&!keep.has(a*20+b)){keep.add(a*20+b);s.push([a,b])}}
+  let fall=0;
+  for(let r=0;r<ROWS;r++)for(let c=0;c<maxc(r);c++)if(grid[r][c]>=0&&!keep.has(r*20+c)){
+   spawn(cx(r,c),cy(r),grid[r][c],.6,3);grid[r][c]=-1;fall++}
+  score+=fall*20;if(fall>0)sound('drop');
+ }else{misses++;if(misses>=missLimit){misses=0;push()}}
+ if(grid.every(row=>row.every(v=>v<0))){nextLevel();return}
+ if(!grid.some(row=>row.some(v=>v>=0)))grid[0]=fillRow(0);
+ if(cur===undefined||!present(cur))cur=pick();
+ if(!present(nxt))nxt=pick();
+ for(let r=LOSE;r<ROWS;r++)if(grid[r].some(v=>v>=0)){over();break}
+ hud()}
+function present(c){return grid.some(row=>row.includes(c))}
+function over(){state='over';sound('over');sound('over');
+ if(score>best){best=score;try{localStorage.setItem('bubble-best',best)}catch(e){}}
+ hud();$('ot').textContent='Game over';
+ $('od').textContent='You scored '+score+'. Best is '+best+'.';
+ $('go').textContent='Play again';$('ov').hidden=false;$('go').focus()}
+function bub(x,y,c,s){const r=Math.max(.5,R*(s||1)-1);
+ ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fillStyle=COLORS[c];ctx.fill();
+ const g=ctx.createRadialGradient(x-r*.35,y-r*.4,0,x-r*.35,y-r*.4,r*.9);
+ g.addColorStop(0,'rgba(255,255,255,.8)');g.addColorStop(1,'rgba(255,255,255,0)');
+ ctx.fillStyle=g;ctx.fill();
+ ctx.lineWidth=1.5;ctx.strokeStyle='rgba(0,0,0,.25)';ctx.stroke()}
+function draw(){
+ const bg=ctx.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#16264a');bg.addColorStop(1,'#0b1427');
+ ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+ ctx.setLineDash([8,8]);ctx.strokeStyle='rgba(255,107,107,.55)';ctx.lineWidth=2;
+ const ly=cy(LOSE)-R;ctx.beginPath();ctx.moveTo(0,ly);ctx.lineTo(W,ly);ctx.stroke();ctx.setLineDash([]);
+ for(let r=0;r<ROWS;r++)for(let c=0;c<maxc(r);c++)if(grid[r][c]>=0)bub(cx(r,c),cy(r),grid[r][c]);
+ if(state==='play'&&!shot){
+  let x=SX,y=SY,vx=Math.cos(aim)*4,vy=Math.sin(aim)*4;
+  ctx.fillStyle='rgba(255,255,255,.55)';
+  for(let i=0;i<150;i++){x+=vx;y+=vy;
+   if(x<R||x>W-R){vx=-vx;x+=vx}
+   if(y<=R||near(x,y))break;
+   if(i%4===3){ctx.beginPath();ctx.arc(x,y,2.2,0,7);ctx.fill()}}}
+ if(cur!==undefined&&grid){
+  ctx.save();ctx.translate(SX,SY);ctx.rotate(aim+Math.PI/2);
+  ctx.fillStyle='#2a3b66';ctx.beginPath();ctx.moveTo(-9,-4);ctx.lineTo(0,-38);ctx.lineTo(9,-4);ctx.fill();ctx.restore();
+  ctx.beginPath();ctx.arc(SX,SY,R+6,0,7);ctx.fillStyle='#1f2f55';ctx.fill();
+  if(!shot)bub(SX,SY,cur);
+  bub(SX-76,SY+10,nxt,.7)}
+ if(shot)bub(shot.x,shot.y,shot.c);
+ for(const p of fx){ctx.globalAlpha=p.life/28;bub(p.x,p.y,p.c,p.life/28);ctx.globalAlpha=1}}
+function loop(){
+ requestAnimationFrame(loop);
+ if(state==='play'&&shot)step();
+ fx=fx.filter(p=>(p.x+=p.vx,p.y+=p.vy,p.vy+=p.g,--p.life>0));
+ if(grid)draw();else{ctx.fillStyle='#16264a';ctx.fillRect(0,0,W,H)}}
+function setAim(e){const b=cv.getBoundingClientRect();
+ const x=(e.clientX-b.left)*W/b.width,y=(e.clientY-b.top)*H/b.height,lim=.17;
+ let a=Math.atan2(y-SY,x-SX);
+ if(a>-lim&&a<=Math.PI/2)a=-lim;else if(a>Math.PI/2||a<-Math.PI+lim)a=-Math.PI+lim;
+ aim=a}
+cv.addEventListener('pointermove',setAim);
+cv.addEventListener('pointerdown',setAim);
+cv.addEventListener('pointerup',e=>{setAim(e);fire()});
+addEventListener('keydown',e=>{
+ if(e.key==='ArrowLeft')aim=Math.max(-Math.PI+.17,aim-.05);
+ else if(e.key==='ArrowRight')aim=Math.min(-.17,aim+.05);
+ else if((e.key===' '||e.key==='ArrowUp')&&state==='play'){e.preventDefault();fire()}});
+$('go').addEventListener('click',start);
+ $('snd').addEventListener('click',()=>{muted=!muted;$('snd').textContent=muted?'🔇':'🔊';if(!muted)tone(700,.06)});
+hud();loop();
+})();
+</script>
+</body>
+</html>
