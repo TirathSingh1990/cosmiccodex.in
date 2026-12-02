@@ -30,7 +30,7 @@
 </head>
 <body>
 <main class="admin">
-  <div class="eyebrow">Repository publishing console</div>
+  <div class="eyebrow">Repository publishing console · v1.1 bug fix</div>
   <h1>CosmicCodex Admin</h1>
   <p class="note">Publish game HTML and images directly to the CosmicCodex GitHub repository. The fine-grained token is held in this page's memory only; it is not written to local storage, cookies, website files or the repository. Closing or refreshing this page clears it.</p>
 
@@ -306,7 +306,7 @@
       const oldFeatured=await getFile("featured-data.json");
       let duration=5000;
       if(oldFeatured){try{duration=JSON.parse(oldFeatured.text).slideDurationMs||5000}catch{}}
-      await putFile("featured-data.json",JSON.stringify({featuredGameIds,slideDurationMs:duration},null,2),"CosmicCodex: update featured games",true);
+      await putFile("featured-data.json",JSON.stringify({featuredGameIds: featuredIds, slideDurationMs: duration}, null, 2),"CosmicCodex: update featured games",true);
       setProgress(100);
       setStatus("publishStatus",`Published "${title}" successfully to GitHub branch "${branch}". GitHub Pages will update after its deployment finishes.\nGame page: https://cosmiccodex.in/${game.gameUrl}`,"ok");
       renderCatalogue(); setStatus("featuredStatus","Featured selection was updated with the new game.","ok");
@@ -322,7 +322,7 @@
     try {
       const current=await getFile("featured-data.json");
       let duration=5000; if(current){try{duration=JSON.parse(current.text).slideDurationMs||5000}catch{}}
-      await putFile("featured-data.json",JSON.stringify({featuredGameIds,slideDurationMs:duration},null,2),"CosmicCodex: save featured games",true);
+      await putFile("featured-data.json",JSON.stringify({featuredGameIds: featuredIds, slideDurationMs: duration}, null, 2),"CosmicCodex: save featured games",true);
       setStatus("featuredStatus",`Featured slideshow saved (${featuredIds.length} selected).`,"ok");
     } catch(err){setStatus("featuredStatus",err.message,"err");}
     finally{$("saveFeaturedBtn").disabled=!repoConnected;}
